@@ -38,15 +38,13 @@ Interactions occur when one the value of one predictor variable influences the e
 
 ## Conceptual questions
 
-------
+------------------------------------------------------------------------
 
 ### Q1.1 Describe the interaction in the comic
 
 In this XKCD comic below, `productivity` is a function of the interaction between `power outage` (pre vs post outage) and the `reliance on internet for work`. In 1-2 sentences, describe how the power outage interacts with the reliance on internet to affect productivity.
 
 ![XKCD service outage](pictures/xkcd-3170-service-outage.png)
-
-
 
 ------------------------------------------------------------------------
 
@@ -57,7 +55,6 @@ For each of the causal relationships below, name a hypothetical third variable t
 -   Bread dough rises because of yeast.
 -   Education leads to higher income.
 -   Gasoline makes a car go.
-
 
 ------------------------------------------------------------------------
 
@@ -88,6 +85,10 @@ penguins %>% colnames()
 
 Let's make our lives simple today by only looking at two species: filter the `penguins` dataset to only include Adelie and Chinstrap penguins. Use the functions that we learned in the first half of the quarter. Store the new dataframe as `penguins.AC`
 
+```{r}
+penguins.AC <- penguins %>% 
+  filter(species %in% c("Adelie","Chinstrap"))
+```
 
 ------------------------------------------------------------------------
 
@@ -95,6 +96,12 @@ Let's make our lives simple today by only looking at two species: filter the `pe
 
 Using ggplot and geom_smooth, make a plot of flipper length on the y axis with body mass on the x, and color the points by species. Put a geom_smooth() line on top of the points with a "linear model" (lm) line.
 
+```{r}
+ggplot(penguins.AC, aes(x=body_mass_g, y=flipper_length_mm, color = species))+
+  geom_point()+
+  geom_smooth(method = lm)+
+  theme_bw()
+```
 
 ------------------------------------------------------------------------
 
@@ -102,20 +109,40 @@ Using ggplot and geom_smooth, make a plot of flipper length on the y axis with b
 
 Describe in 1-2 sentences whether you think the relationship you see is interactive or additive. In other words, do you think that the effect of body mass on flipper length is conditional on species? Why do you think this?
 
+They are interactive: they have different slopes and different intercepts.
+
 ------------------------------------------------------------------------
 
 ## Additive model - categorical + continuous
 
-------
+------------------------------------------------------------------------
 
-### Q1.6 Run and assess an additive model 
+### Q1.6 Run and assess an additive model
 
 Run and assess an additive model of `flipper_length_mm ~ 0 + species + body_mass_g` (the zero allows will provide separate intercepts for each species). Store the model output as `m.flip.mass.spp.additive`
 
 In your assessment, describe whether or not you think the model ran well.
 
+```{r}
+m.flip.mass.spp.additive <- 
+  brm(data = penguins.AC, # Given the model the penguin.AC data
+      # Choose a gaussian (normal) distribution
+      family = gaussian,
+      # Specify the model here. 
+      flipper_length_mm ~ 0 + species + body_mass_g,
+      # Here's where you specify parameters for executing the Markov chains
+      # We're using similar to the defaults, except we set cores to 4 so the analysis runs faster than the default of 1
+      iter = 2000, warmup = 1000, chains = 4, cores = 4,
+      # Setting the "seed" determines which random numbers will get sampled.
+      # In this case, it makes the randomness of the Markov chain runs reproducible 
+      # (so that both of us get the exact same results when running the model)
+      seed = 4,
+      # Save the fitted model object as output - helpful for reloading in the output later
+      file = "m.flip.mass.spp.additive")
 
--------
+```
+
+------------------------------------------------------------------------
 
 Let's plot the additive model's predictions. Remember, the additive model does not allow for the two effects to interact. Graphically, this means that it does not allow the slope of one effect to change with another effect.
 
@@ -126,28 +153,31 @@ preds.add <- predict_response(m.flip.mass.spp.additive,
 plot(preds.add, show_data = TRUE)
 ```
 
-------
+------------------------------------------------------------------------
 
-### Q1.7 Interpret the additive model 
+### Q1.7 Interpret the additive model
 
-Interpret the additive model output; in a few sentences, answer: 
+Interpret the additive model output; in a few sentences, answer:
 
-1.    Which species has longer flippers, and by how much? 
-2.    What is the effect of body mass on flipper length (remember units), and is that effect consistent with zero?
-3.    Given the additive model, does the effect of body mass on flipper length vary per species?
+1.  Which species has longer flippers, and by how much?
+2.  What is the effect of body mass on flipper length (remember units), and is that effect consistent with zero?
+3.  Given the additive model, does the effect of body mass on flipper length vary per species?
 
 Something I learned this week is that you can print out more decimal places in the model output by using the print() function instead of the summary() function (at least for brms model outputs):
 
+```{r}
+summary(m.flip.mass.spp.additive)
+plot(m.flip.mass.spp.additive)
+print(m.flip.mass.spp.additive, digits = 4)
+```
+
 `print(model.name, digits = 4`
 
-
-
---------
-
+------------------------------------------------------------------------
 
 ## Interactive model - categorical + continuous
 
---------
+------------------------------------------------------------------------
 
 Now let's try an interactive model! As in the lecture, we are going to write this with "non-linear syntax" within the `bf()` function where our model normally goes.
 
@@ -178,21 +208,16 @@ m.flip.mass.spp.interactive <-
       file = "output/m.flip.mass.spp.interactive")
 ```
 
-
 ```{r}
 # Print out the model output with 4 digits to avoid the display rounding to zero
 print(m.flip.mass.spp.interactive, digits = 4)
 ```
 
-We now have four terms in our model: 
--   an intercept (`a`) for Adelie (165.2524)
--   an intercept (`a`) for Chinstrap (151.0668)
--   a slope (`b`) for Adelie (0.0067)
--   a slope (`b`) for Chinstrap (0.0120)
+We now have four terms in our model: - an intercept (`a`) for Adelie (165.2524) - an intercept (`a`) for Chinstrap (151.0668) - a slope (`b`) for Adelie (0.0067) - a slope (`b`) for Chinstrap (0.0120)
 
-It looks like both of our slopes are different from zero; the flipper length-body mass relationship for Adelie is 0.0067mm/g (95%CI from 0.0047-0.0086) while for Chinstrap it's nearly doubled at 0.0120mm/g (95%CI from 0.0084-0.0158). 
+It looks like both of our slopes are different from zero; the flipper length-body mass relationship for Adelie is 0.0067mm/g (95%CI from 0.0047-0.0086) while for Chinstrap it's nearly doubled at 0.0120mm/g (95%CI from 0.0084-0.0158).
 
-------
+------------------------------------------------------------------------
 
 ## Plot posteriors
 
@@ -227,7 +252,7 @@ model_posterior_samples %>%
 
 There is only a bit each distribution that overlap, so I feel confident that the estimates are different, and thus we have two different slopes.
 
--------
+------------------------------------------------------------------------
 
 ## Plot model predictions
 
@@ -240,34 +265,89 @@ preds.int <- predict_response(m.flip.mass.spp.interactive,
 plot(preds.int, show_data = TRUE)
 ```
 
-
-------
+------------------------------------------------------------------------
 
 ### Q1.8 Which model has better predictive power?
 
 Using what you learned last week, which model (additive vs interactive) has better predictive power? Back your answer up with PSIS and WAIC values.
 
+```{r}
+loo(m.flip.mass.spp.additive,m.flip.mass.spp.interactive)
+waic(m.flip.mass.spp.additive,m.flip.mass.spp.interactive)
+```
 
--------
+------------------------------------------------------------------------
 
 # 2. Do it yourself
 
--------
+------------------------------------------------------------------------
 
 Now it's your turn to run an *interactive* model. Using the `penguins.AC` filtered dataset, model how `bill_length_mm` varies as a function of `bill_depth_mm` interacting with `species`.
 
--------
+------------------------------------------------------------------------
 
 ### Q2.1 Make a graph
 
 Make a graph that reflects the model you are about to run
 
--------
+```{r}
+ggplot(penguins.AC, aes(x=bill_depth_mm, y=bill_length_mm, color = species))+
+  geom_point()+
+  geom_smooth(method = lm)+
+  theme_bw()
+```
+
+------------------------------------------------------------------------
 
 ### Q2.2 Set up and run an *interactive* model
 
 Make sure you store your model output as something informative to you.
 
+```{r}
+# flipper length by body mass and species - INTERACTIVE model
+m.depth.length.spp.interactive <- 
+  brm(data = penguins.AC, # Give the model the penguins data
+      # Choose a gaussian (normal) distribution
+      family = gaussian,
+      # Specify the model here. 
+      # First, we write the equation with a as an intercept and b as a slope next to body mass
+      bf(bill_length_mm ~ 0 + a + b*bill_depth_mm,
+         # Then, we specify that we want our intercept, a, to vary with species
+         a ~ 0 + species,
+         # Next, we specify that we want our slope, b, to ALSO vary with species 
+         # (this is the interaction part!!)
+         b ~ 0 + species,
+         # Lastly, we tell it that we are writing in a particular notation
+         nl = TRUE),
+      # Here's where you specify parameters for executing the Markov chains
+      # We're using similar to the defaults, except we set cores to 4 so the analysis runs faster than the default of 1
+      iter = 2000, warmup = 1000, chains = 4, cores = 4,
+      # Setting the "seed" determines which random numbers will get sampled.
+      # In this case, it makes the randomness of the Markov chain runs reproducible 
+      # (so that both of us get the exact same results when running the model)
+      seed = 4,
+      # Save the fitted model object as output - helpful for reloading in the output later
+      file = "output/m.depth.length.spp.interactive")
+```
+
+```{r}
+# Additive model
+m.depth.length.mass.spp.additive <- 
+  brm(data = penguins.AC, # Given the model the penguin.AC data
+      # Choose a gaussian (normal) distribution
+      family = gaussian,
+      # Specify the model here. 
+      bill_length_mm ~ 0 + species + bill_depth_mm,
+      # Here's where you specify parameters for executing the Markov chains
+      # We're using similar to the defaults, except we set cores to 4 so the analysis runs faster than the default of 1
+      iter = 2000, warmup = 1000, chains = 4, cores = 4,
+      # Setting the "seed" determines which random numbers will get sampled.
+      # In this case, it makes the randomness of the Markov chain runs reproducible 
+      # (so that both of us get the exact same results when running the model)
+      seed = 4,
+      # Save the fitted model object as output - helpful for reloading in the output later
+      file = "m.depth.length.spp.additive")
+```
 
 ------------------------------------------------------------------------
 
@@ -275,38 +355,48 @@ Make sure you store your model output as something informative to you.
 
 Assess whether the model ran correctly by looking at R hat, the chains, and the posterior distributions. Describe your thought process about whether the model ran correctly in 1-2 sentences.
 
+```{r}
+print(m.depth.length.spp.interactive, digits=4)
+plot(m.depth.length.spp.interactive)
+```
 
 ------------------------------------------------------------------------
-
 
 ### Q2.4 Plot model predictions
 
 Plot the model predictions using `predict_response()`
 
----------
+```{preds.int <- predict_response(m.depth.length.spp.interactive,}
+                          terms = c("bill_depth_mm", "species"))
 
+plot(preds.int, show_data = TRUE)
+```
+
+```{r}
+preds_int <- predict_response(m.depth.length.spp.interactive)
+```
+
+------------------------------------------------------------------------
 
 ### Q2.5 Plot posteriors
 
 Plot the model posteriors for the two slope values by adapting the code provided in the "Plot posteriors" to your current model. Ask Calvin or Malin if you need help!
 
----------
+------------------------------------------------------------------------
 
 ### Q2.6 Interpret the model
 
 Interpret your model by answering:
 
-1.    How does bill depth influence bill length, and how does it differ by species? Remember to describe the effect using the units to make it biologically meaningful.
-2.    Does it seem like the slope estimates are different from zero? Why?
-3.    Does it seem like the slope estimates are different from one another (e.g. do Adelie and Chinstrap penguins have different slopes)? Why?
+1.  How does bill depth influence bill length, and how does it differ by species? Remember to describe the effect using the units to make it biologically meaningful.
+2.  Does it seem like the slope estimates are different from zero? Why?
+3.  Does it seem like the slope estimates are different from one another (e.g. do Adelie and Chinstrap penguins have different slopes)? Why?
 
-
--------
+------------------------------------------------------------------------
 
 ### Q2.7 Which model has better predictive power?
 
 Using what you learned last week, which model (additive vs interactive) has better predictive power? Back your answer up with PSIS and WAIC values.
-
 
 ------------------------------------------------------------------------
 
